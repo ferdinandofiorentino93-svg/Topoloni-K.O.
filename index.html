@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111111">
+  <meta name="theme-color" content="#0b0b0e">
   <meta name="description" content="Topoloni K.O. — fumetti da leggere, capitolo dopo capitolo.">
   <title>Topoloni K.O. — La collana</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -112,6 +112,58 @@
     .toast{position:fixed;right:18px;bottom:18px;z-index:20;background:var(--red);color:#fff;padding:13px 17px;font-size:12px;font-weight:700;box-shadow:4px 4px 0 var(--ink);max-width:min(360px,calc(100vw - 36px))}
     @media(max-width:800px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-grid{grid-template-columns:1fr}.hero{padding:54px 0}.hero-bottom{align-items:start;flex-direction:column}.hero-stamp{margin-left:5px}.section-head{align-items:start;flex-direction:column}.tools{width:100%;justify-content:space-between}.search{width:min(300px,70vw)}}
     @media(max-width:540px){.wrap{width:min(100% - 28px,var(--max))}.nav{height:62px}.brand-name{font-size:19px}.nav-note{display:none}.nav .btn{padding:9px 10px;font-size:10px}.hero{padding:48px 0 42px}h1{font-size:clamp(58px,18vw,88px)}.hero-copy{font-size:13px}.grid{grid-template-columns:1fr 1fr;gap:9px}.chapter-card{padding:14px;min-height:188px}.chapter-card h3{font-size:23px}.chapter-desc{font-size:11px}.section{padding:32px 0 45px}.section-title{font-size:30px}.admin{padding:36px 0}.admin-panel{padding:16px}.reader-nav{padding:10px 0;align-items:flex-start}.reader-title{font-size:17px}.reader-controls{flex-wrap:wrap;justify-content:flex-end}.reader .btn{padding:8px}.reader-intro{padding:27px 14px 18px}.comic-pages{padding-top:5px}.foot{flex-direction:column;align-items:flex-start;gap:6px}}
+  </style>
+
+  <style id="character-theme">
+    :root{--ink:#f5f1eb;--paper:#0b0b0e;--paper2:#15151a;--muted:#aaa4a5;--line:rgba(255,255,255,.16)}
+    body{background:#0b0b0e;background-image:linear-gradient(rgba(7,7,10,.77),rgba(7,7,10,.84)),url("assets/characters-wallpaper.webp");background-size:cover;background-position:center center;background-repeat:no-repeat;background-attachment:fixed;color:#f5f1eb}
+    header{background:rgba(8,8,11,.88);border-color:rgba(255,255,255,.15);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+    .brand-name{color:#f8f5ef}
+    .nav-note{color:#aaa5a6}
+    .btn{border:1px solid var(--red);background:var(--red);color:white;box-shadow:0 5px 18px rgba(227,75,67,.12)}
+    .btn:hover{background:#ff655c;border-color:#ff655c}
+    .btn-light{background:rgba(12,12,16,.45);border-color:rgba(255,255,255,.32);color:#f5f1eb;box-shadow:none}
+    .btn-light:hover{background:var(--red);border-color:var(--red);color:white}
+    .hero{min-height:510px;display:flex;align-items:center;padding:80px 0 70px;background:linear-gradient(90deg,rgba(7,7,10,.76) 0%,rgba(7,7,10,.42) 54%,rgba(7,7,10,.74) 100%);border-color:rgba(255,255,255,.16)}
+    .hero:after{color:rgba(255,255,255,.055)}
+    .eyebrow{color:#ff7067}
+    .eyebrow:before{background:var(--red)}
+    h1{color:#f7f3ed;text-shadow:0 4px 30px rgba(0,0,0,.4)}
+    h1 span{color:var(--red)}
+    .hero-copy{color:#d0cbca}
+    .hero-stamp{border:1px solid rgba(255,255,255,.72);color:#f3eee8;background:rgba(8,8,11,.22)}
+    .section{background:linear-gradient(180deg,rgba(8,8,11,.23),rgba(8,8,11,.54))}
+    .section-title{color:#f5f1eb}
+    .section-kicker,.count{color:#aaa5a6}
+    .search{border-color:rgba(255,255,255,.22);background:rgba(8,8,11,.62);color:#f5f1eb}
+    .search::placeholder{color:#969094}
+    .search:focus{border-color:var(--red);box-shadow:0 0 0 3px rgba(227,75,67,.13)}
+    .chapter-card{border:1px solid rgba(255,255,255,.17);border-top:2px solid rgba(227,75,67,.8);background:rgba(14,14,18,.84);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 10px 35px rgba(0,0,0,.18)}
+    .chapter-card:hover{border-color:rgba(255,255,255,.34);box-shadow:5px 5px 0 var(--red),0 18px 40px rgba(0,0,0,.28)}
+    .chapter-number,.read-link{color:#ff7168}
+    .chapter-card h3{color:#f7f3ed}
+    .chapter-desc{color:#b5afb0}
+    .chapter-footer{border-color:rgba(255,255,255,.15)}
+    .chapter-meta{color:#aaa3a5}
+    .read-link:hover{color:#ff9a91}
+    .empty{border-color:rgba(255,255,255,.28);background:rgba(12,12,16,.65)}
+    .empty h3{color:#f5f1eb}
+    .empty p{color:#aaa5a6}
+    .admin{background:rgba(7,7,9,.97);color:#f0ede5;border-top:1px solid rgba(255,255,255,.16)}
+    .admin-intro,.instructions,.status{color:#c0bbba}
+    .admin-panel{background:rgba(255,255,255,.025)}
+    .admin-panel h3{color:#f5f1eb}
+    .admin .btn{background:var(--red);border-color:var(--red);color:white}
+    .drop{background:#111114}
+    .drop strong{color:#fff}
+    .token-warning{background:#17171b}
+    .reader{background:#111114;color:#f1eee7}
+    .reader-top{background:rgba(9,9,12,.97);border-color:#333}
+    .reader-title,.reader-intro h2{color:#f5f1eb}
+    footer{background:rgba(8,8,11,.96);border-color:rgba(255,255,255,.14)}
+    .foot{color:#aaa4a5}
+    @media(max-width:800px){.hero{min-height:420px;padding:58px 0 50px}}
+    @media(max-width:540px){body{background-position:54% center;background-size:auto 100vh}.hero{min-height:390px;padding:48px 0 42px}}
   </style>
 </head>
 <body>
