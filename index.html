@@ -240,6 +240,16 @@
               <p class="token-warning">Non condividere il token e non inserirlo nel codice del sito. Per la normale lettura dei fumetti non serve alcun token: l'area autore è soltanto per chi ha i permessi di scrittura sul repository.</p>
             </div>
           </div>
+          <div class="admin-panel rename-panel" style="margin-top:22px">
+            <h3>Rinomina un capitolo</h3>
+            <p>Scegli un capitolo già pubblicato, modifica titolo o descrizione e salva. Le tavole e l'ordine nella biblioteca rimarranno invariati.</p>
+            <label class="field"><span>Capitolo da modificare</span><select id="renameChapterSelect"><option value="">Seleziona un capitolo…</option></select></label>
+            <label class="field"><span>Nuovo titolo</span><input id="renameChapterTitle" type="text" maxlength="90" placeholder="Nuovo titolo del capitolo"></label>
+            <label class="field"><span>Descrizione</span><textarea id="renameChapterDescription" maxlength="260" placeholder="Descrizione facoltativa…"></textarea></label>
+            <button class="btn" id="renameChapterButton" disabled>Salva modifiche ↗</button>
+            <div class="status" id="renameStatus" role="status" aria-live="polite"></div>
+            <p class="token-warning">Per salvare usa lo stesso token GitHub inserito nel campo dell'Area autore qui sopra. È sufficiente il permesso Contents → Read and write.</p>
+          </div>
         </div>
       </section>
     </main>
@@ -288,6 +298,7 @@
       let preparedFiles = [];
       let preparedZipName = "";
       let uploadBusy = false;
+      let renameBusy = false;
 
       const $ = id => document.getElementById(id);
       const safe = value => String(value == null ? "" : value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -300,6 +311,7 @@
         const data = await response.json();
         chapters = Array.isArray(data.chapters) ? data.chapters.slice().sort((a,b)=>(a.order||0)-(b.order||0)) : [];
         renderChapters();
+        populateRenameOptions();
       }
       function renderChapters(){
         const grid=$("chapterGrid");
@@ -418,6 +430,120 @@
         }
         return response.json();
       }
+      function decodeGitHubJson(file){
+        try{
+          const encoded=(file.content||"").replace(/\\s/g,"");
+          return JSON.parse(decodeURIComponent(escape(atob(encoded))));
+        }catch(error){
+          throw new Error("Non riesco a leggere i metadati del capitolo su GitHub.");
+        }
+      }
+      async function githubContents(path,token,options){
+        const encoded=path.split("/").map(encodeURIComponent).join("/");
+        const response=await fetch(API+"/contents/"+encoded+(options&&options.method==="GET"?"?ref="+encodeURIComponent(BRANCH):""),{
+          method:(options&&options.method)||"GET",
+          headers:{"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json"},
+          body:options&&options.body?JSON.stringify(options.body):undefined
+        });
+        if(!response.ok){
+          let detail="HTTP "+response.status;
+          try{const data=await response.json();detail=data.message||detail;}catch(_){}
+          throw new Error("GitHub: "+detail);
+        }
+        return response.json();
+      }
+      function populateRenameOptions(){
+        const select=$("renameChapterSelect");
+        if(!select)return;
+        const previous=select.value;
+        select.innerHTML='<option value="">Seleziona un capitolo…</option>';
+        chapters.slice().sort((a,b)=>(a.order||0)-(b.order||0)).forEach(chapter=>{
+          const option=document.createElement("option");
+          option.value=chapter.slug;
+          option.textContent="Capitolo "+(chapter.order||"")+" — "+(chapter.title||"Senza titolo");
+          select.appendChild(option);
+        });
+        if(chapters.some(c=>c.slug===previous))select.value=previous;
+        updateRenameReady();
+      }
+      function loadRenameFields(){
+        const selected=chapters.find(c=>c.slug===$("renameChapterSelect").value);
+        $("renameChapterTitle").value=selected?selected.title||"":"";
+        $("renameChapterDescription").value=selected?selected.description||"":"";
+        $("renameStatus").textContent="";
+        updateRenameReady();
+      }
+      function updateRenameReady(){
+        const button=$("renameChapterButton");
+        if(!button)return;
+        button.disabled=renameBusy||!$("renameChapterSelect").value||!$("renameChapterTitle").value.trim()||!$("githubToken").value.trim();
+      }
+      async function renameChapter(){
+        if(renameBusy)return;
+        const token=$("githubToken").value.trim();
+        const slug=$("renameChapterSelect").value;
+        const title=$("renameChapterTitle").value.trim();
+        const description=$("renameChapterDescription").value.trim();
+        if(!token||!slug||!title){$("renameStatus").textContent="Seleziona un capitolo e inserisci titolo e token GitHub.";return;}
+        const entry=chapters.find(c=>c.slug===slug);
+        if(!entry){$("renameStatus").textContent="Capitolo non trovato nell'indice. Ricarica la pagina.";return;}
+        if(title.length>90||description.length>260){$("renameStatus").textContent="Il titolo o la descrizione superano il limite consentito.";return;}
+        renameBusy=true;updateRenameReady();
+        const button=$("renameChapterButton");button.textContent="Salvataggio…";
+        $("renameStatus").textContent="Controllo i permessi e aggiorno il capitolo…";
+        let chapterUpdated=null, originalChapterData=null;
+        try{
+          const repoCheck=await fetch(API,{headers:{"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"}});
+          if(!repoCheck.ok)throw new Error("Token non valido o senza accesso al repository. Verifica Contents → Read and write.");
+          const manifestFile=await githubContents(MANIFEST_PATH,token,{method:"GET"});
+          const manifest=decodeGitHubJson(manifestFile);
+          if(!Array.isArray(manifest.chapters))throw new Error("L'indice dei capitoli non è valido.");
+          const currentEntry=manifest.chapters.find(c=>c.slug===slug);
+          if(!currentEntry)throw new Error("Il capitolo non è più presente nell'indice. Ricarica la pagina.");
+          const chapterPath="chapters/"+slug+"/chapter.json";
+          const chapterFile=await githubContents(chapterPath,token,{method:"GET"});
+          originalChapterData=decodeGitHubJson(chapterFile);
+          const nextChapter={...originalChapterData,title:title,description:description};
+          const savedChapter=await githubContents(chapterPath,token,{method:"PUT",body:{
+            message:"Rinomina capitolo: "+title,
+            content:textToBase64(JSON.stringify(nextChapter,null,2)),
+            sha:chapterFile.sha,
+            branch:BRANCH
+          }});
+          chapterUpdated=savedChapter.content;
+          currentEntry.title=title;
+          currentEntry.description=description;
+          const savedManifest=await githubContents(MANIFEST_PATH,token,{method:"PUT",body:{
+            message:"Aggiorna indice: "+title,
+            content:textToBase64(JSON.stringify(manifest,null,2)),
+            sha:manifestFile.sha,
+            branch:BRANCH
+          }});
+          $("renameStatus").textContent="Capitolo rinominato correttamente. La biblioteca è stata aggiornata.";
+          await loadManifest();
+          $("renameChapterSelect").value=slug;
+          loadRenameFields();
+          toast("Nome del capitolo aggiornato.");
+        }catch(error){
+          if(chapterUpdated&&originalChapterData){
+            try{
+              await githubContents("chapters/"+slug+"/chapter.json",token,{method:"PUT",body:{
+                message:"Ripristina metadati dopo errore rinomina",
+                content:textToBase64(JSON.stringify(originalChapterData,null,2)),
+                sha:chapterUpdated.sha,
+                branch:BRANCH
+              }});
+              $("renameStatus").textContent=(error.message||"Errore durante il salvataggio.")+" Le modifiche parziali sono state annullate.";
+            }catch(rollbackError){
+              $("renameStatus").textContent=(error.message||"Errore durante il salvataggio.")+" Attenzione: il ripristino automatico non è riuscito. Controlla il capitolo su GitHub.";
+            }
+          }else{
+            $("renameStatus").textContent=error.message||"Errore durante il salvataggio.";
+          }
+        }finally{
+          renameBusy=false;button.textContent="Salva modifiche ↗";updateRenameReady();
+        }
+      }
       function setProgress(done,total,message){
         $("progress").style.display="block"; $("progressBar").style.width=Math.round(done/total*100)+"%"; $("uploadStatus").textContent=message;
       }
@@ -487,6 +613,11 @@
       $("chapterTitle").addEventListener("input",updateUploadReady);
       $("githubToken").addEventListener("input",updateUploadReady);
       $("uploadButton").addEventListener("click",publishChapter);
+      $("renameChapterSelect").addEventListener("change",loadRenameFields);
+      $("renameChapterTitle").addEventListener("input",updateRenameReady);
+      $("renameChapterDescription").addEventListener("input",updateRenameReady);
+      $("githubToken").addEventListener("input",()=>{updateUploadReady();updateRenameReady();});
+      $("renameChapterButton").addEventListener("click",renameChapter);
       $("closeReader").addEventListener("click",backToLibrary);
       $("readerBackBottom").addEventListener("click",backToLibrary);
       $("prevChapter").addEventListener("click",()=>moveChapter(-1));
