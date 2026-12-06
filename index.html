@@ -337,7 +337,7 @@
           }
           if(total>80*1024*1024)throw new Error("Il contenuto estratto supera 80 MB.");
           preparedZipName=file.name;
-          if(!$("chapterTitle").value.trim())$("chapterTitle").value=file.name.replace(/\.zip$/i,"").replace(/[_-]+/g," ");
+          if(!$("chapterTitle").value.trim()){const suggested=file.name==="topoloni_frames_every_3_seconds.zip"?"Topoloni K.O. #1 — To my Good boy, until we meet again":file.name.replace(/\.zip$/i,"").replace(/[_-]+/g," ");$("chapterTitle").value=suggested;}
           $("fileInfo").textContent=preparedFiles.length+" file pronti · "+humanSize(total)+" · "+file.name;
           updateUploadReady();
         }catch(error){
