@@ -164,6 +164,65 @@
     .foot{color:#aaa4a5}
     @media(max-width:800px){.hero{min-height:420px;padding:58px 0 50px}}
     @media(max-width:540px){body{background-position:54% center;background-size:auto 100vh}.hero{min-height:390px;padding:48px 0 42px}}
+
+    /* Lettura immersiva: una tavola per schermata, sfoglio orizzontale */
+    body.fullscreen-reader-active{overflow:hidden}
+    .full-reader-overlay{
+      position:fixed;inset:0;z-index:9999;background:#08080a;color:#f5f1eb;
+      display:flex;flex-direction:column;width:100%;height:100%;height:100dvh;
+      overflow:hidden;overscroll-behavior:contain;
+    }
+    .full-reader-top{
+      min-height:62px;display:flex;align-items:center;justify-content:space-between;
+      gap:14px;padding:8px 18px;background:rgba(12,12,16,.97);
+      border-bottom:1px solid rgba(255,255,255,.15);flex:0 0 auto;
+    }
+    .full-reader-heading{display:flex;flex-direction:column;gap:3px;min-width:0}
+    .full-reader-heading strong{font:18px Anton,sans-serif;letter-spacing:.04em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .full-reader-heading span{font:10px "DM Mono",monospace;color:#aaa;text-transform:uppercase;letter-spacing:.12em}
+    .full-page-viewport{
+      position:relative;flex:1 1 auto;min-height:0;width:100%;
+      display:flex;align-items:center;justify-content:center;
+      padding:18px 66px 42px;overflow:hidden;touch-action:pan-y;
+      user-select:none;-webkit-user-select:none;
+    }
+    .full-page-content{
+      width:100%;height:100%;min-width:0;min-height:0;
+      display:flex;align-items:center;justify-content:center;
+    }
+    .full-page-content img{
+      display:block;width:auto;height:auto;max-width:100%;max-height:100%;
+      object-fit:contain;object-position:center;margin:auto;
+      box-shadow:0 10px 38px rgba(0,0,0,.4);
+      animation:full-page-in .18s ease-out;
+    }
+    .full-page-content iframe{display:block;width:100%;height:100%;border:0;background:#fff}
+    .page-turn{
+      position:absolute;top:50%;z-index:2;transform:translateY(-50%);
+      width:46px;height:76px;border:1px solid rgba(255,255,255,.22);
+      background:rgba(20,20,24,.76);color:#fff;font-size:42px;line-height:1;
+      display:grid;place-items:center;backdrop-filter:blur(8px);
+    }
+    .page-turn:disabled{opacity:.18;cursor:not-allowed}
+    .page-turn-prev{left:10px}
+    .page-turn-next{right:10px}
+    .full-reader-hint{
+      position:absolute;bottom:10px;left:50%;transform:translateX(-50%);
+      width:max-content;max-width:calc(100% - 24px);text-align:center;
+      color:rgba(255,255,255,.58);font:9px "DM Mono",monospace;letter-spacing:.08em;
+      pointer-events:none;
+    }
+    @keyframes full-page-in{from{opacity:.55;transform:translateX(7px)}to{opacity:1;transform:translateX(0)}}
+    @media(max-width:600px){
+      .full-reader-top{min-height:54px;padding:7px 10px}
+      .full-reader-heading strong{font-size:15px;max-width:58vw}
+      .full-reader-top .btn{padding:9px 10px;font-size:10px;white-space:nowrap}
+      .full-page-viewport{padding:8px 42px 32px}
+      .page-turn{width:34px;height:58px;font-size:32px}
+      .page-turn-prev{left:4px}
+      .page-turn-next{right:4px}
+      .full-reader-hint{font-size:7px;letter-spacing:.03em;bottom:8px}
+    }
   </style>
 </head>
 <body>
@@ -266,6 +325,7 @@
         <div class="reader-controls">
           <button class="btn btn-light" id="prevChapter">← Precedente</button>
           <button class="btn btn-light" id="nextChapter">Successivo →</button>
+          <button class="btn btn-light" id="fullscreenReaderBtn">⛶ Schermo intero</button>
           <button class="btn" id="closeReader">✕ Archivio</button>
         </div>
       </div>
@@ -281,6 +341,21 @@
       <button class="btn" id="readerBackBottom">Torna all'archivio ↑</button>
       <button class="btn btn-light" id="readerNextBottom">Capitolo successivo →</button>
     </div>
+    <section id="fullScreenReader" class="full-reader-overlay hidden" aria-label="Lettore a schermo intero">
+      <div class="full-reader-top">
+        <div class="full-reader-heading">
+          <strong id="fullReaderTitle">TOPOLONI K.O.</strong>
+          <span id="fullReaderCounter">PAGINA 1 / 1</span>
+        </div>
+        <button class="btn" id="exitFullReader" type="button">✕ Esci</button>
+      </div>
+      <div class="full-page-viewport" id="fullPageViewport" tabindex="0" aria-label="Pagina del fumetto. Scorri verso destra per andare avanti e verso sinistra per tornare indietro.">
+        <button class="page-turn page-turn-prev" id="fullPagePrev" type="button" aria-label="Pagina precedente">‹</button>
+        <div class="full-page-content" id="fullPageContent"></div>
+        <button class="page-turn page-turn-next" id="fullPageNext" type="button" aria-label="Pagina successiva">›</button>
+        <div class="full-reader-hint">← SCORRI A SINISTRA PER TORNARE INDIETRO · SCORRI A DESTRA PER AVANZARE →</div>
+      </div>
+    </section>
   </section>
   <div id="toast" class="toast hidden"></div>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -295,6 +370,10 @@
       const MANIFEST_PATH = "chapters/index.json";
       let chapters = [];
       let currentChapterIndex = -1;
+      let currentChapterPages = [];
+      let currentChapterTitle = "";
+      let currentPageIndex = 0;
+      let swipeStart = null;
       let preparedFiles = [];
       let preparedZipName = "";
       let uploadBusy = false;
@@ -347,12 +426,15 @@
           const response=await fetch(rawUrl("chapters/"+summary.slug+"/chapter.json")+"?v="+Date.now(),{cache:"no-store"});
           if(!response.ok)throw new Error("Capitolo non disponibile (HTTP "+response.status+").");
           const chapter=await response.json();
+          currentChapterPages=chapter.pages||[];
+          currentChapterTitle=chapter.title||"Topoloni K.O.";
+          currentPageIndex=0;
           $("readerNumber").textContent="EPISODIO / "+String(chapter.order||index+1).padStart(2,"0");
-          $("readerBarTitle").textContent=chapter.title||"Topoloni K.O.";
+          $("readerBarTitle").textContent=currentChapterTitle;
           $("readerHeading").textContent=chapter.title||"Senza titolo";
           $("readerDescription").textContent=chapter.description||"";
           const pages=$("comicPages"); pages.innerHTML="";
-          (chapter.pages||[]).forEach((page,i)=>{
+          currentChapterPages.forEach((page,i)=>{
             const item=document.createElement("div"); item.className="comic-page";
             if(page.kind==="pdf"){
               const frame=document.createElement("iframe"); frame.loading="lazy"; frame.title="Pagina PDF "+(i+1); frame.src=rawUrl("chapters/"+chapter.slug+"/"+page.file);
@@ -372,7 +454,72 @@
         ["prevChapter","readerPrevBottom"].forEach(id=>$(id).disabled=first);
         ["nextChapter","readerNextBottom"].forEach(id=>$(id).disabled=last);
       }
-      function backToLibrary(){ $("readerView").classList.add("hidden"); $("libraryView").classList.remove("hidden"); window.scrollTo({top:0,behavior:"instant"}); }
+      function renderFullPage(){
+        if(!currentChapterPages.length)return;
+        currentPageIndex=Math.max(0,Math.min(currentPageIndex,currentChapterPages.length-1));
+        const page=currentChapterPages[currentPageIndex];
+        const host=$("fullPageContent");
+        host.innerHTML="";
+        if(page.kind==="pdf"){
+          const frame=document.createElement("iframe");
+          frame.title="Pagina PDF "+(currentPageIndex+1);
+          frame.src=rawUrl("chapters/"+chapters[currentChapterIndex].slug+"/"+page.file);
+          frame.setAttribute("allowfullscreen","");
+          host.appendChild(frame);
+        }else{
+          const img=document.createElement("img");
+          img.className="full-page-image";
+          img.alt=currentChapterTitle+" — pagina "+(currentPageIndex+1);
+          img.draggable=false;
+          img.decoding="async";
+          img.src=rawUrl("chapters/"+chapters[currentChapterIndex].slug+"/"+page.file);
+          host.appendChild(img);
+        }
+        $("fullReaderTitle").textContent=currentChapterTitle;
+        $("fullReaderCounter").textContent="PAGINA "+(currentPageIndex+1)+" / "+currentChapterPages.length;
+        $("fullPagePrev").disabled=currentPageIndex===0;
+        $("fullPageNext").disabled=currentPageIndex===currentChapterPages.length-1;
+      }
+      function movePage(delta){
+        const next=currentPageIndex+delta;
+        if(next<0||next>=currentChapterPages.length)return;
+        currentPageIndex=next;
+        renderFullPage();
+      }
+      async function enterFullReader(){
+        if(!currentChapterPages.length){toast("Questo capitolo non contiene pagine da mostrare.");return;}
+        currentPageIndex=0;
+        renderFullPage();
+        const overlay=$("fullScreenReader");
+        overlay.classList.remove("hidden");
+        document.body.classList.add("fullscreen-reader-active");
+        $("fullPageViewport").focus({preventScroll:true});
+        if(overlay.requestFullscreen){
+          try{await overlay.requestFullscreen();}
+          catch(error){/* La modalità a tutta pagina resta disponibile anche senza Fullscreen API. */}
+        }
+      }
+      function hideFullReader(){
+        $("fullScreenReader").classList.add("hidden");
+        document.body.classList.remove("fullscreen-reader-active");
+      }
+      async function exitFullReader(){
+        hideFullReader();
+        if(document.fullscreenElement===$("fullScreenReader")){
+          try{await document.exitFullscreen();}catch(error){}
+        }
+      }
+      document.addEventListener("fullscreenchange",()=>{
+        if(document.fullscreenElement!==$("fullScreenReader")&&!$("fullScreenReader").classList.contains("hidden")){
+          hideFullReader();
+        }
+      });
+      function backToLibrary(){
+        if(!$("fullScreenReader").classList.contains("hidden"))exitFullReader();
+        $("readerView").classList.add("hidden");
+        $("libraryView").classList.remove("hidden");
+        window.scrollTo({top:0,behavior:"instant"});
+      }
       function moveChapter(delta){const next=currentChapterIndex+delta;if(next>=0&&next<chapters.length)openChapter(next);}
       function humanSize(bytes){return bytes<1024*1024?(bytes/1024).toFixed(0)+" KB":(bytes/1024/1024).toFixed(1)+" MB";}
       function updateUploadReady(){ $("uploadButton").disabled=uploadBusy||!preparedFiles.length||!$("chapterTitle").value.trim()||!$("githubToken").value.trim(); }
@@ -624,6 +771,32 @@
       $("readerPrevBottom").addEventListener("click",()=>moveChapter(-1));
       $("nextChapter").addEventListener("click",()=>moveChapter(1));
       $("readerNextBottom").addEventListener("click",()=>moveChapter(1));
+      $("fullscreenReaderBtn").addEventListener("click",enterFullReader);
+      $("exitFullReader").addEventListener("click",exitFullReader);
+      $("fullPagePrev").addEventListener("click",()=>movePage(-1));
+      $("fullPageNext").addEventListener("click",()=>movePage(1));
+      const fullPageViewport=$("fullPageViewport");
+      fullPageViewport.addEventListener("pointerdown",event=>{
+        if(event.pointerType==="mouse"&&event.button!==0)return;
+        swipeStart={x:event.clientX,y:event.clientY};
+      });
+      fullPageViewport.addEventListener("pointerup",event=>{
+        if(!swipeStart)return;
+        const dx=event.clientX-swipeStart.x;
+        const dy=event.clientY-swipeStart.y;
+        if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.25){
+          if(dx>0)movePage(1);
+          else movePage(-1);
+        }
+        swipeStart=null;
+      });
+      fullPageViewport.addEventListener("pointercancel",()=>{swipeStart=null;});
+      document.addEventListener("keydown",event=>{
+        if($("fullScreenReader").classList.contains("hidden"))return;
+        if(event.key==="ArrowRight"){event.preventDefault();movePage(1);}
+        else if(event.key==="ArrowLeft"){event.preventDefault();movePage(-1);}
+        else if(event.key==="Escape"){exitFullReader();}
+      });
       loadManifest().catch(error=>{
         $("chapterGrid").innerHTML='<div class="empty"><div class="empty-mark">!</div><h3>Archivio non raggiungibile</h3><p>'+safe(error.message)+'<br>Riprova tra qualche istante.</p></div>';
         $("chapterCount").textContent="NON DISPONIBILE";
